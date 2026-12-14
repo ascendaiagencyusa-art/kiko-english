@@ -119,6 +119,19 @@ button{font:inherit;color:inherit;cursor:pointer}
 .rewards{display:flex;gap:12px;margin:18px 0 26px}
 .rw{border:2px solid var(--line);border-radius:16px;padding:12px 16px;min-width:96px}
 .rw b{display:block;font-size:24px}
+.nodeWrap{display:flex;flex-direction:column;align-items:center;gap:6px}
+.cap{font-size:13px;color:var(--soft);font-weight:800;max-width:150px;text-align:center}
+.node.current{outline:4px solid #ffd60a;outline-offset:4px}
+.stagePct{font-size:22px;font-weight:900;opacity:.9}
+.aiTag{margin-left:auto;font-size:12px;border:2px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--soft)}
+.aiTag.on{color:var(--greenD);border-color:#b6f2cc}
+.aiSetup{padding:6px 18px}
+.aiSetup h2{font-size:22px;font-weight:900;margin:6px 0}
+.aiSetup p{color:var(--ink);margin:0 0 10px;line-height:1.4}
+.aiSetup .small{color:var(--soft);font-size:14px}
+.prog{height:14px;border-radius:7px;background:var(--line);overflow:hidden;margin:14px 0 6px}
+.prog i{display:block;height:100%;width:0;background:var(--purple);transition:width .3s}
+.pcount{color:var(--soft);font-size:14px;margin-bottom:6px}
 canvas#cf{position:fixed;inset:0;pointer-events:none;z-index:30}
 [dir=rtl]{direction:rtl}
 </style>
@@ -137,7 +150,7 @@ canvas#cf{position:fixed;inset:0;pointer-events:none;z-index:30}
     </div>
     <div class="scroll">
       <div class="coachSlot"></div>
-      <div class="practice"><button class="btn orange" id="practiceBtn">🎙️ Practice Talking</button></div>
+      <div class="practice"><button class="btn orange" id="aiBtn">🦜 Talk with Kiko AI</button><div style="height:12px"></div><button class="btn ghost" id="practiceBtn">🎙️ Practice Talking (guided)</button></div>
       <div class="path" id="path"></div>
     </div>
   </section>
@@ -161,6 +174,33 @@ canvas#cf{position:fixed;inset:0;pointer-events:none;z-index:30}
       <button class="mic" id="pmic">🎤 <span>Tap and speak</span></button>
       <button class="btn ghost" id="pkb" style="margin-top:10px">⌨️ Type instead</button>
       <div class="typed" id="ptyped"><input id="pinput" placeholder="Type in English…" autocomplete="off"><button class="btn" style="width:auto" id="psend">Send</button></div>
+    </div>
+  </section>
+
+  <!-- PLACEMENT -->
+  <section class="screen" id="placement">
+    <div class="lhead"><b style="font-size:19px">Find your level</b><div class="bar"><i id="pbar"></i></div></div>
+    <div class="coachSlot"></div>
+    <div class="ex" id="pex"></div>
+  </section>
+
+  <!-- AI COACH -->
+  <section class="screen" id="ai">
+    <div class="lhead"><button class="x" id="quitAi" aria-label="Back">✕</button><b style="font-size:19px">Kiko AI</b><span class="aiTag" id="aiTag">offline</span></div>
+    <div class="coachSlot"></div>
+    <div class="aiSetup" id="aiSetup">
+      <h2>Your own AI English coach</h2>
+      <p>Kiko AI runs completely on your device. It's free forever, with no account and no internet needed after setup.</p>
+      <p class="small">One-time download of about 900 MB. Use Wi-Fi. Works best on a recent phone or computer with Chrome or Safari.</p>
+      <div class="prog" id="aiProg" hidden><i id="aiProgBar"></i></div>
+      <div class="heard" id="aiProgTxt"></div>
+      <button class="btn" id="aiStart">Download and start</button>
+    </div>
+    <div class="chat" id="aiChat" hidden></div>
+    <div class="foot" id="aiFoot" hidden>
+      <div class="heard" id="aiHeard"></div>
+      <button class="mic" id="aiMic">🎤 <span>Tap and speak</span></button>
+      <div class="typed on" id="aiTyped"><input id="aiInput" placeholder="Type in English…" autocomplete="off"><button class="btn" style="width:auto" id="aiSend">Send</button></div>
     </div>
   </section>
 
@@ -189,6 +229,8 @@ canvas#cf{position:fixed;inset:0;pointer-events:none;z-index:30}
   <div class="label">Voice</div>
   <div class="seg" id="segVoice"><button data-v="female">Female</button><button data-v="male">Male</button></div>
   <button class="btn" id="testVoice">Test voice</button>
+  <div style="height:12px"></div>
+  <button class="btn orange" id="retakePlace">Retake level test</button>
   <div style="height:12px"></div>
   <button class="btn ghost" id="closeSet">Close</button>
 </div></div>
@@ -285,15 +327,88 @@ const SCEN=[
   {q:"Go straight and turn left. Do you understand?",keys:["yes","understand","no","repeat","okay","ok"],model:"Yes, I understand.",reply:"Great!"},
   {q:"It's about five minutes away. Anything else?",keys:["no","thank","thanks","yes"],model:"No, thank you!",reply:"You're welcome. Good luck!"}]}
 ];
+const STAGES=[{from:1,code:"A1",name:"Beginner",color:"#7c4dff"},{from:11,code:"A2",name:"Elementary",color:"#1cb0f6"},{from:21,code:"B1",name:"Intermediate",color:"#2ecc71"},{from:31,code:"B2",name:"Upper Intermediate",color:"#ff9f1c"},{from:41,code:"C1",name:"Advanced",color:"#ff4b8b"},{from:49,code:"C2",name:"Mastery",color:"#2b2541"}];
+const stageOf=n=>STAGES.filter(s=>n>=s.from).pop();
+const MORE=[
+["Numbers & Prices","🔢",["It costs ten dollars.","My phone number is five five five, one two three four.","I am twenty years old."],[["How old are you?","I'm twenty-five.","I'm from Mexico.","It's on the table."],["How much is the bus ticket?","It's three dollars.","At nine o'clock.","Yes, I do."]],[["I ___ twenty years old.","am","is","are"],["Two coffees ___ six dollars.","cost","costs","costing"]],["How many people are in your family?",["one","two","three","four","five","six","seven","people","family"],"There are four people in my family."]],
+["Family","👨‍👩‍👧",["This is my mother.","I have one sister.","My father is a teacher."],[["Do you have any brothers?","Yes, I have one brother.","It's very cold.","I like pizza."],["Who is she?","She's my sister.","She is at nine.","Yes, she can."]],[["My brother ___ a doctor.","is","are","am"],["They ___ my parents.","are","is","be"]],["Tell me about your family.",["mother","father","sister","brother","have","family","wife","husband","son","daughter","mom","dad"],"I have a mother, a father and one sister."]],
+["Daily Routine","⏰",["I wake up at seven.","She goes to work by bus.","We have dinner at eight."],[["What time do you get up?","At six thirty.","In the kitchen.","With my friend."],["Does he work on Saturdays?","No, he doesn't.","No, he isn't.","Yes, he do."]],[["She ___ coffee every morning.","drinks","drink","drinking"],["I ___ to work on Sundays.","don't go","doesn't go","not go"]],["What do you do every morning?",["wake","get","eat","drink","shower","go","have","breakfast","coffee"],"I wake up, take a shower and have breakfast."]],
+["Days & Time","📅",["Today is Monday.","The meeting is at three o'clock.","See you on Friday."],[["What day is it today?","It's Wednesday.","It's ten dollars.","It's my sister."],["What time is it?","It's half past four.","It's on Tuesday.","It's in June."]],[["My birthday is ___ May.","in","on","at"],["The class starts ___ nine o'clock.","at","in","on"]],["When are you free this week?",["monday","tuesday","wednesday","thursday","friday","saturday","sunday","free","morning","afternoon","evening"],"I'm free on Thursday afternoon."]],
+["Weather","🌦️",["It's sunny today.","It's raining outside.","It's very cold in winter."],[["What's the weather like?","It's hot and sunny.","I'm fine, thanks.","It's Monday."],["Do I need an umbrella?","Yes, it's raining.","Yes, it's sunny.","No, I'm hungry."]],[["It ___ a lot in April.","rains","rain","raining"],["It's ___ today. Wear a coat.","cold","hot","sunny"]],["What's the weather like in your city?",["hot","cold","sunny","rain","raining","warm","cool","snow","windy","cloudy"],"It's usually hot and sunny."]],
+["Likes & Dislikes","❤️",["I really like cooking.","I don't like getting up early.","She loves watching movies."],[["Do you like sports?","Yes, I love soccer.","Yes, I am.","At the weekend."],["What kind of music do you like?","I like pop and jazz.","I like it very much at home.","It's my brother."]],[["He enjoys ___ books.","reading","read","to reading"],["I don't mind ___ the dishes.","washing","wash","to wash"]],["What do you like doing on weekends?",["like","love","enjoy","play","watch","go","read","cook","walk","sleep"],"I like playing soccer and watching movies."]],
+["At the Hotel","🏨",["I have a reservation.","Is breakfast included?","Could I have a late checkout?"],[["Do you have a reservation?","Yes, under the name Lopez.","Yes, I have two brothers.","No, it's sunny."],["How many nights will you stay?","Three nights, please.","At three o'clock.","Three people, please."]],[["I'd like ___ a room for two nights.","to book","book","booking"],["What time ___ checkout?","is","are","does"]],["Good evening! How can I help you?",["reservation","room","book","check","night","nights","stay","name"],"Hi, I have a reservation for two nights."]],
+["Last Weekend","🎉",["I visited my grandparents.","We watched a great movie.","She cooked dinner for us."],[["What did you do last weekend?","I played tennis with a friend.","I play tennis every day.","I'm playing tennis."],["Did you enjoy the party?","Yes, I did.","Yes, I enjoyed.","Yes, I do."]],[["Yesterday I ___ my mom.","called","call","calls"],["They ___ the museum last Sunday.","visited","visit","visiting"]],["What did you do yesterday?",["went","watched","played","worked","visited","stayed","cooked","studied","did","was"],"I worked in the morning and watched a movie at night."]],
+["Irregular Past","🏖️",["I went to the beach.","We ate at a nice restaurant.","He bought a new phone."],[["Where did you go on vacation?","I went to Italy.","I go to Italy.","I'm going to Italy."],["Did you see the game?","No, I didn't see it.","No, I didn't saw it.","No, I don't see it."]],[["She ___ a letter to her friend.","wrote","writed","write"],["We ___ the train at six.","took","taked","take"]],["Tell me about your last trip.",["went","saw","ate","took","bought","stayed","visited","was","flew","met"],"I went to the mountains and saw beautiful views."]],
+["At the Doctor","🩺",["I have a headache.","My throat hurts.","I've had a fever since yesterday."],[["What seems to be the problem?","I have a bad cough.","I'm a doctor.","It costs twenty dollars."],["How long have you felt sick?","Since Monday.","On Monday it's sunny.","For Monday."]],[["You ___ drink more water.","should","shouldn't","must to"],["I feel ___. I need to rest.","sick","sickly","sicken"]],["Hello, what brings you in today?",["headache","fever","cough","sick","hurts","pain","stomach","cold","throat","feel"],"I have a fever and a sore throat."]],
+["Making Plans","🗓️",["I'm going to visit my aunt.","Are you free on Saturday?","Let's meet at the café."],[["What are you going to do tonight?","I'm going to study.","I studied last night.","I study every night."],["Do you want to see a movie tomorrow?","Sure, what time?","Yes, I saw it.","No, I am a movie."]],[["We're ___ to travel next month.","going","go","goes"],["Let's ___ dinner together.","have","having","to have"]],["Do you have any plans this weekend?",["going","plan","visit","meet","go","stay","relax","study","work","weekend"],"I'm going to visit my friends and relax."]],
+["Comparatives","📏",["This phone is cheaper than that one.","My city is bigger than yours.","Summer is the best season."],[["Which is faster, the bus or the train?","The train is faster.","The train is fastest than.","The train is more fast."],["Is this the cheapest hotel?","Yes, it's the cheapest one.","Yes, it's more cheap.","Yes, it's cheaper."]],[["My brother is ___ than me.","taller","more tall","tallest"],["This is the ___ day of my life!","best","better","goodest"]],["Which do you prefer, the city or the countryside?",["prefer","city","countryside","better","quieter","bigger","more","because","like"],"I prefer the city because it's more exciting."]],
+["Phone Calls","📞",["Hello, this is Maria speaking.","Can I speak to Mr. Brown, please?","Could you call me back later?"],[["Can I take a message?","Yes, please tell him I called.","Yes, I'm taking it.","No, I'm fine."],["Who's calling, please?","It's David from the bank.","I'm calling.","Yes, please."]],[["Please hold ___ a moment.","on","in","at"],["I'll call you ___ tomorrow.","back","again back","return"]],["Good morning, Smith Company. How can I help you?",["speak","call","calling","message","appointment","talk","please","this is"],"Hi, this is Ana. Can I speak to Mr. Smith, please?"]],
+["Travel & Transport","🚆",["Which platform does the train leave from?","I missed my bus.","A round-trip ticket, please."],[["One way or round trip?","Round trip, please.","Yes, one way.","At the station."],["How long does the trip take?","About two hours.","Two tickets.","By train."]],[["The flight was ___ because of the storm.","delayed","delay","delaying"],["You need to change trains ___ the next station.","at","on","in"]],["Where would you like to travel to?",["ticket","to","train","bus","flight","one","round","trip","please"],"A round-trip ticket to Boston, please."]],
+["At the Restaurant","🍝",["Could we see the menu, please?","I'm allergic to nuts.","This isn't what I ordered."],[["Are you ready to order?","Yes, I'll have the chicken.","Yes, I'm ready the chicken.","Yes, I had chicken."],["How is everything?","Delicious, thank you.","Everything is a table.","I'm everything."]],[["I'd like the steak, ___ well done.","cooked","cooking","cook"],["Could I ___ some more water?","have","having","to have"]],["Good evening! What can I get you?",["have","like","please","order","chicken","salad","pasta","steak","water","menu"],"I'd like the pasta and a glass of water, please."]],
+["Life Experiences","🌍",["I've never been to Japan.","Have you ever tried sushi?","She has lived here for five years."],[["Have you ever been to London?","Yes, I've been there twice.","Yes, I went there twice ago.","Yes, I've gone there yesterday."],["How long have you worked here?","For about three years.","Since three years.","Three years ago."]],[["I ___ already finished my homework.","have","has","am"],["She has lived here ___ 2019.","since","for","from"]],["What's the most interesting place you've ever visited?",["been","visited","went","seen","place","country","city","ever","was"],"I've been to Peru, and Machu Picchu was amazing."]],
+["Job Interview","💼",["I have three years of experience in sales.","I work well under pressure.","I'm very interested in this position."],[["Why do you want this job?","Because I want to grow in this field.","Because I'm a job.","Yes, I want."],["What are your strengths?","I'm organized and a fast learner.","My strength is on Monday.","I'm very strengths."]],[["I'm responsible ___ managing a small team.","for","of","to"],["I'm good ___ solving problems.","at","in","on"]],["Tell me a little about yourself.",["experience","work","worked","years","studied","skills","team","job","good","i am","i'm"],"I have three years of experience in customer service, and I love working with people."]],
+["Giving Opinions","💬",["In my opinion, it's a great idea.","I think we should wait.","Personally, I prefer the first option."],[["What do you think about remote work?","I think it's great for many people.","I thinking it great.","Yes, I remote."],["Do you agree with the new rule?","Not really. I think it's unfair.","Not really. I'm agree.","I am agree with."]],[["___ my opinion, this movie is too long.","In","On","At"],["I don't think it's a good idea, ___ I'm not sure.","but","because","so"]],["Do you think social media is good or bad?",["think","opinion","good","bad","because","believe","depends","personally"],"I think it's good for staying in touch, but people use it too much."]],
+["If... Will (1st Conditional)","🔀",["If it rains, we'll stay home.","If you study hard, you'll pass the exam.","I'll call you if I'm late."],[["What will you do if you miss the bus?","I'll take a taxi.","I would took a taxi.","I take a taxi yesterday."],["What happens if we're late?","We'll miss the start of the show.","We missed the start.","We miss start of show tomorrow."]],[["If she ___ early, she'll catch the train.","leaves","will leave","left"],["If you heat ice, it ___.","melts","melt","will melted"]],["What will you do if it rains this weekend?",["if","will","i'll","stay","watch","read","go","rains"],"If it rains, I'll stay home and watch movies."]],
+["Travel Problems","🧳",["My luggage didn't arrive.","I'd like to change my flight.","The room is too noisy."],[["How can I help you?","My suitcase is missing.","My suitcase is helping.","Help is my suitcase."],["When did you last see your bag?","At check-in in Madrid.","Yes, in a bag.","It's a black."]],[["I'm afraid my flight has been ___.","canceled","cancel","canceling"],["Could you ___ me with my bags?","help","helping","to help"]],["Hello, this is the front desk. Is everything okay?",["room","problem","noisy","broken","doesn't","not","working","air","shower","wifi","change"],"Actually, the air conditioning in my room isn't working."]],
+["Polite Requests","🙏",["Could you help me with this, please?","Would you mind closing the window?","Do you think you could send it today?"],[["Would you mind waiting a moment?","Not at all.","Yes, I mind waiting.","No, I don't wait."],["Could you lend me a pen?","Sure, here you go.","Sure, I lend.","Yes, I could."]],[["Would you mind ___ the door?","opening","to open","open"],["___ you tell me where the station is?","Could","Do","Are"]],["Hi! Is there anything I can do for you?",["could","would","please","mind","help","can"],"Could you help me find the conference room, please?"]],
+["Telling Stories","📖",["I was walking home when it started to rain.","While we were eating, the lights went out.","Suddenly, I heard a loud noise."],[["What were you doing at eight last night?","I was watching TV.","I watched TV every night.","I'm watching TV now."],["What happened next?","Then the police arrived.","Then the police arriving.","Next is police."]],[["She ___ when the phone rang.","was sleeping","slept","is sleeping"],["They were driving home ___ they saw the accident.","when","while","during"]],["Tell me about a funny thing that happened to you.",["was","were","when","then","happened","suddenly","laughed","funny","fell"],"Once I was running for the bus when I fell, and everyone laughed."]],
+["Advice & Health","🥗",["You should get more sleep.","If I were you, I'd see a doctor.","Why don't you try yoga?"],[["I'm always tired. What should I do?","You should go to bed earlier.","You should went to bed.","You should to go to bed."],["Should I take the job?","I think you should. It's a great opportunity.","I think you should taking it.","Yes, you should took it."]],[["You ___ eat so much sugar.","shouldn't","don't should","not should"],["If I ___ you, I would apologize.","were","am","be"]],["I want to be healthier. Any advice?",["should","could","try","exercise","eat","sleep","water","walk","why don't","if i were"],"You should exercise more and drink lots of water."]],
+["Workplace Talk","🏢",["Let's schedule a meeting for Monday.","I'll send you the report by Friday.","Thanks for the update."],[["Can you finish the report by Friday?","Yes, I'll have it ready by Thursday.","Yes, I finished it by Friday ago.","Yes, Friday is report."],["How was your weekend?","Great, thanks! I went hiking.","Great, I went hiking tomorrow.","Yes, weekend."]],[["I'm writing ___ regard to your email.","with","for","in"],["Please find the file ___.","attached","attaching","attach"]],["Hey! Do you have a minute to talk about the project?",["sure","yes","of course","minute","project","talk","what"],"Sure, what's up with the project?"]],
+["Agree & Disagree","🤝",["I completely agree with you.","I see your point, but I'm not sure.","I'm afraid I disagree."],[["Coffee is better than tea.","I'm not so sure about that.","I'm agree totally.","Yes, I am coffee."],["This plan is perfect.","I agree, but it's a bit expensive.","I agree, but expensive is.","I agreeing."]],[["I couldn't agree ___!","more","less","most"],["That's a good point. ___, I still think we should wait.","However","Because","So"]],["I think everyone should learn to cook. Do you agree?",["agree","disagree","point","think","true","sure","but","absolutely"],"I agree. It's healthier and cheaper."]],
+["If... Would (2nd Conditional)","💭",["If I won the lottery, I'd travel the world.","What would you do if you lost your job?","I wouldn't do that if I were you."],[["What would you do with a million dollars?","I'd buy a house for my parents.","I'll bought a house.","I would buying a house."],["If you could live anywhere, where would it be?","I'd live near the ocean.","I live near the ocean if.","I will live ocean."]],[["If I ___ more time, I'd learn the guitar.","had","have","would have"],["She ___ be happier if she changed jobs.","would","will","is"]],["If you could have any superpower, what would it be?",["would","i'd","fly","invisible","could","if","superpower","read"],"I'd choose to fly, because I could travel anywhere for free."]],
+["Passive Voice","🏗️",["The bridge was built in 1930.","English is spoken all over the world.","The package will be delivered tomorrow."],[["When was this house built?","It was built in the eighteen hundreds.","It built in the eighteen hundreds.","It was build."],["Who was the book written by?","It was written by a Brazilian author.","It wrote by a Brazilian author.","A Brazilian author was written."]],[["The results ___ announced next week.","will be","will","are being been"],["My car ___ stolen last night.","was","were","is"]],["Can you tell me something about your city's history?",["was","were","built","founded","known","called","century","by"],"My city was founded in the sixteenth century and is known for its old churches."]],
+["Reported Speech","🗞️",["She said she was tired.","He told me he would call later.","They asked if we were coming."],[["What did the manager say?","She said the meeting was canceled.","She said me the meeting canceled.","She told the meeting is cancel."],["What did your teacher ask you?","She asked if I had finished the essay.","She asked did I finish essay.","She asked me finished."]],[["He told me that he ___ busy.","was","is being","be"],["She asked me where I ___.","lived","do live","did live"]],["What did your friend tell you yesterday?",["said","told","asked","that","was","would","had"],"She told me that she was moving to Canada."]],
+["Negotiating","🤑",["Is there any flexibility on the price?","We could meet you halfway.","That's our best offer."],[["The price is two hundred dollars.","Could you do one fifty?","Could you doing one fifty?","I am one fifty."],["If you order a hundred units, we can offer ten percent off.","That sounds reasonable. Let's do it.","That sounds reasonably to do.","Ten percent is order."]],[["We'd be willing to ___ the price if you pay upfront.","lower","low","lowering"],["Can you ___ a better deal?","offer","offering","to offer"]],["This car is twenty thousand dollars. Interested?",["offer","price","lower","discount","could","would","deal","thousand","maybe"],"I like it, but would you take eighteen thousand?"]],
+["Presentations","📊",["Today I'd like to talk about our results.","Let me start with a quick overview.","To sum up, we grew by twenty percent."],[["Any questions so far?","Yes, could you explain the second chart again?","Yes, the chart is explaining.","No, I question."],["How should I end my presentation?","Summarize your main points and thank the audience.","End is the presentation.","Thank you points."]],[["___, let's look at the numbers.","First of all","At first of","In first"],["That brings me ___ my final point.","to","for","at"]],["Please introduce the topic of your presentation.",["today","talk","about","going to","presentation","introduce","i'd like","topic"],"Today I'd like to talk about how we can save energy at home."]],
+["Phrasal Verbs","🧩",["I need to look up this word.","Can you pick me up at six?","We ran out of milk."],[["Did you find your keys?","Yes, they turned up in my bag.","Yes, they turned in my bag.","Yes, I turned them."],["Why did you give up running?","I hurt my knee.","Because I gave it.","I give up yesterday."]],[["Please ___ off your phone during the movie.","turn","put","take"],["I'm looking forward ___ seeing you.","to","for","at"]],["What time do you usually get up and set off for work?",["get up","wake up","leave","set off","at","usually","o'clock"],"I usually get up at six and set off for work at seven."]],
+["Everyday Idioms","🍰",["It's a piece of cake.","Let's call it a day.","I'm feeling under the weather."],[["How was the exam?","It was a piece of cake!","It was a cake piece.","It was cake of piece."],["You look tired. Are you okay?","I'm a bit under the weather.","I'm under the rain.","I'm a weather."]],[["Don't worry, I'll keep you in the ___.","loop","line","ring"],["That new phone cost an arm and a ___.","leg","hand","foot"]],["How do you feel about learning a new language?",["piece of cake","tough","challenge","hard","easy","excited","exciting","fun"],"It's a challenge, but I'm excited about it."]],
+["Debating","⚖️",["There are two sides to this issue.","On the one hand, it's cheaper. On the other hand, it's slower.","The evidence suggests otherwise."],[["Cities should ban cars downtown.","That might reduce pollution, but what about delivery workers?","Cars ban is the downtown.","I am downtown."],["Can you support that claim?","Yes, several studies show the same result.","Yes, claim is support.","Yes, I'm claim."]],[["___ the other hand, it might be expensive.","On","In","At"],["Despite ___ expensive, it's worth it.","being","be","is"]],["Should homework be banned in schools?",["should","because","think","however","on the one hand","but","students","learn","believe"],"I don't think it should be banned, but there should be less of it."]],
+["Regrets (3rd Conditional)","⏪",["If I had studied harder, I would have passed.","I wish I had taken that job.","We should have left earlier."],[["Why did you miss the flight?","If I had left earlier, I wouldn't have missed it.","If I left earlier, I wouldn't miss it yesterday.","I would had missed it."],["Do you have any regrets?","I wish I had traveled more when I was young.","I wish I travel more.","I wish to traveled."]],[["If she had asked me, I ___ helped her.","would have","will have","would"],["I wish I ___ said that.","hadn't","didn't","haven't"]],["Is there anything you wish you had done differently?",["wish","had","should have","would have","if i had","regret","differently"],"I wish I had started learning English sooner."]],
+["Customer Service","🎧",["I'm sorry for the inconvenience.","Let me see what I can do.","I'd like to make a complaint."],[["My order arrived damaged.","I'm so sorry. We'll send a replacement right away.","I'm sorry, damaged is order.","Great, thank you for the damage."],["Can I get a refund?","Of course. Do you have your receipt?","Of course, you refund.","Refund is can."]],[["I'm calling ___ my recent order.","about","for","on"],["We apologize ___ the delay.","for","about","of"]],["Customer service, how can I help you today?",["order","refund","problem","damaged","late","complaint","calling","about","wrong"],"Hi, I'm calling about my order. It arrived damaged."]],
+["Hedging & Softening","🪶",["It seems that the plan might need some changes.","I'd tend to think that's a little optimistic.","There may be a slight problem with the schedule."],[["Your report has a lot of mistakes.","I think there might be a few issues we could look at together.","Your report is wrong, wrong, wrong.","Mistakes is many."],["Is the project on time?","It appears we're slightly behind schedule.","It appear we behind.","Project is time."]],[["The results would ___ to suggest a small improvement.","seem","seems","seeming"],["It's ___ possible that we made an error.","quite","very much","too"]],["What do you think of my business idea?",["might","could","perhaps","maybe","seems","interesting","though","wonder","however"],"It's interesting, though I wonder if the market might be a bit small."]],
+["Academic Discussion","🎓",["The data indicates a strong correlation.","This argument is based on a false assumption.","Further research is needed."],[["What is the main argument of the article?","It argues that early education reduces inequality.","It argues early education is reduce.","The article is argument."],["Is the study reliable?","The sample is quite small, so we should be cautious.","The sample is reliable small.","Study is cautious."]],[["The findings are ___ with previous research.","consistent","consist","consisting"],["___, the results were inconclusive.","Overall","Over all of","At overall"]],["What is one limitation of online learning?",["limitation","however","students","motivation","interaction","lack","may","because","research"],"One limitation is the lack of face-to-face interaction, which may affect motivation."]],
+["Persuasion","📣",["Imagine what we could achieve together.","This is a once-in-a-lifetime opportunity.","Let me show you why this matters."],[["Why should I choose your product?","Because it saves you time and money every single day.","Because product is choose.","Because yes."],["I'm not convinced.","Let me give you three good reasons.","Let me convince is.","Not convinced you are."]],[["Not only is it cheaper, ___ it's also faster.","but","and","so"],["We urge you ___ act now.","to","for","in"]],["Convince me to visit your country.",["food","beautiful","people","culture","beaches","history","should","imagine","amazing","because"],"You should visit because the food is amazing and the people are incredibly friendly."]],
+["Nuance & Word Choice","🎯",["She's not just smart, she's brilliant.","The movie was thought-provoking.","His tone was a bit condescending."],[["Was the hotel cheap?","It was affordable, but it didn't look cheap.","It was cheap-looking affordable.","Cheap is the hotel."],["How was the lecture?","Informative, though a little dry.","Informative is dry lecture.","Lecture dry informative is."]],[["He's very ___; he never gives up.","persistent","stubbornly","persist"],["The view was absolutely ___.","breathtaking","good","nice"]],["Describe your best friend in three words.",["kind","loyal","funny","honest","generous","smart","caring","creative","reliable"],"Loyal, funny and incredibly generous."]],
+["Emphasis & Inversion","❗",["Never have I seen such a beautiful place.","What I need is a long vacation.","It was the music that made the party."],[["Did you expect the result?","Not at all. Little did we know we would win.","Little we knew we win.","Not at all, knew little."],["What do you love most about your job?","What I love most is helping people.","What I love most is help is people.","Most love is the job."]],[["Rarely ___ such dedication.","have I seen","I have seen","I saw"],["Not only ___ late, but he also forgot the tickets.","was he","he was","he is"]],["What is the one thing you would change about the world?",["what i","would","change","the thing","if","more","less","everyone"],"What I would change is how little we value teachers."]],
+["Diplomacy at Work","🕊️",["I appreciate your perspective.","Perhaps we could explore another option.","Let's find a solution that works for everyone."],[["This deadline is impossible!","I understand. Let's see what we can realistically deliver.","Impossible is understand deadline.","Yes, impossible, bye."],["Your team made a big mistake.","Thanks for flagging it. We'll look into it right away.","Mistake is team big.","We made no flagging."]],[["I see where you're ___ from.","coming","going","looking"],["With all due ___, I disagree.","respect","respects","respectful"]],["Your colleague keeps interrupting you in meetings. What do you say?",["appreciate","could","would","finish","let me","perhaps","mind","point"],"I appreciate your input, but could I finish my point first?"]],
+["Storytelling & Humor","😂",["You'll never guess what happened.","To make a long story short, we got lost.","And that's when things got really interesting."],[["So, what happened at the wedding?","Well, to cut a long story short, the cake fell over.","Well, the cake is a long story.","Cake short story fell."],["Was it embarrassing?","Totally! I wanted the ground to swallow me up.","Totally, ground me.","Embarrassing is totally."]],[["It turned ___ that he was the boss's son.","out","up","over"],["I couldn't help ___ when he slipped.","laughing","laugh","to laughing"]],["Tell me a short story about a time you got lost.",["once","when","then","finally","lost","turned out","ended up","was","were"],"Once I got lost in Rome, and I ended up finding the best pizza of my life."]],
+["Formal vs Informal","🎩",["Hey, what's up?","I would be grateful if you could reply at your earliest convenience.","Sorry for the late reply!"],[["Which is more formal?","I regret to inform you that the event has been canceled.","Bad news, the event's off.","Event? Nope."],["Which is more casual?","Wanna grab a coffee?","Would you care to join me for coffee?","I would like to invite you for coffee."]],[["Dear Sir or Madam, I am writing to ___ about the position.","inquire","ask stuff","check out"],["Thanks a ___! See you later.","lot","many","much"]],["Ask your boss formally for a day off next Friday.",["would","could","possible","request","grateful","day off","friday","wondering"],"Would it be possible for me to take next Friday off?"]],
+["Idiomatic Fluency","🦜",["Let's not beat around the bush.","She hit the nail on the head.","It's not my cup of tea."],[["Do you like horror movies?","Not really, they're not my cup of tea.","Not really, they're cup of my tea.","Horror is tea."],["Should we wait or decide now?","Let's not sit on the fence. We need to decide now.","Let's sit fence now.","Fence is decide."]],[["After months of work, the project finally got off the ___.","ground","floor","earth"],["I'll take it with a grain of ___.","salt","sugar","sand"]],["What is something that is not your cup of tea?",["not my cup of tea","don't","really","like","never","hate","boring"],"Honestly, extreme sports are not my cup of tea."]],
+["Leading Meetings","🧭",["Let's get started. Thanks for coming.","Shall we move on to the next item?","Let's wrap up and agree on next steps."],[["We're running out of time.","Let's park that topic and come back to it next week.","Time is running topic.","Park is out."],["Can we hear from someone who hasn't spoken yet?","Good idea. Maria, what's your view?","Good, idea spoken.","Yes, someone hasn't."]],[["Let's ___ to the main point.","get","go on","take"],["Before we ___ up, any final questions?","wrap","close","end"]],["Open a team meeting about next month's goals.",["let's","get started","thanks","today","agenda","goals","next month","welcome"],"Thanks everyone for coming. Let's get started with next month's goals."]],
+["Debate & Rebuttal","🥊",["That's a fair point, but it overlooks the cost.","The data simply doesn't support that.","Let me push back on that a little."],[["Technology makes people lonelier.","I'd argue it depends on how we use it.","I'd argue technology lonelier.","Lonely is argue."],["Your argument has no evidence.","Actually, a recent study supports my position.","Actually, evidence no.","Study position actually no."]],[["While I take your point, I'd ___ that it's more complex.","argue","arguing","argued"],["Your conclusion doesn't ___ from your evidence.","follow","come","go"]],["Artificial intelligence will replace most jobs. Respond.",["however","argue","point","evidence","but","new jobs","history","depends","disagree"],"That's a fair point, but history shows new technology also creates new jobs."]],
+["Mastery Challenge","🏆",["Had I known about the traffic, I would have taken the train.","Not until we spoke did I understand the problem.","It goes without saying that practice makes perfect."],[["What advice would you give a beginner?","Speak every day, even if it feels uncomfortable at first.","Speak every day if comfortable feels.","Beginner is advice."],["How do you feel now that you've finished the course?","Proud, and ready to keep improving.","Proud ready keep.","Course feel finished."]],[["___ I known, I would have come earlier.","Had","If","Have"],["The more you practice, the ___ you become.","better","good","best"]],["Congratulations! What will you do next with your English?",["will","going to","plan","travel","work","study","keep","practice","use"],"I'm going to keep practicing and use my English at work."]]
+];
+MORE.forEach(m=>UNITS.push({title:m[0],icon:m[1],s:m[2],r:m[3],g:m[4],role:{q:m[5][0],keys:m[5][1],model:m[5][2]}}));
+UNITS.forEach((u,i)=>{u.color=stageOf(i+1).color});
+const PLACE=[
+ {q:"Where is the bathroom?",type:"reply",a:"It's down the hall, on the left.",d:["I'm fine, thank you.","It's ten dollars."],lvl:4},
+ {q:"She ___ to work every day.",type:"gap",a:"goes",d:["go","going"],lvl:9},
+ {q:"Last year we ___ to Spain.",type:"gap",a:"went",d:["go","goed"],lvl:14},
+ {q:"I've lived here ___ 2015.",type:"gap",a:"since",d:["for","from"],lvl:21},
+ {q:"If it rains tomorrow, we ___ stay home.",type:"gap",a:"will",d:["would","are"],lvl:25},
+ {q:"If I ___ rich, I'd buy a boat.",type:"gap",a:"were",d:["am","will be"],lvl:31},
+ {q:"If I had known, I ___ come.",type:"gap",a:"would have",d:["will","would"],lvl:39},
+ {q:"Never ___ such a mess.",type:"gap",a:"have I seen",d:["I have seen","I saw"],lvl:45}
+];
+const EXTRA={
+ es:{reply:"Elige la mejor respuesta",gap:"Completa el espacio",place:"Vamos a encontrar tu nivel. Responde algunas preguntas.",placeDone:"¡Listo! Empiezas en el nivel {n}.",ai:"¡Hablemos libremente en inglés! Si te trabas, di help."},
+ pt:{reply:"Escolha a melhor resposta",gap:"Complete a lacuna",place:"Vamos descobrir seu nível. Responda algumas perguntas.",placeDone:"Pronto! Você começa no nível {n}.",ai:"Vamos conversar livremente em inglês! Se travar, diga help."},
+ fr:{reply:"Choisis la meilleure réponse",gap:"Complète le trou",place:"Trouvons ton niveau. Réponds à quelques questions.",placeDone:"C'est parti ! Tu commences au niveau {n}.",ai:"Parlons librement en anglais ! Si tu bloques, dis help."},
+ ar:{reply:"اختر أفضل رد",gap:"املأ الفراغ",place:"لنحدد مستواك. أجب عن بعض الأسئلة.",placeDone:"رائع! ستبدأ من المستوى {n}.",ai:"هيا نتحدث بحرية بالإنجليزية! إذا توقفت، قل help."},
+ hi:{reply:"सबसे अच्छा जवाब चुनें",gap:"खाली जगह भरें",place:"चलिए आपका लेवल पता करते हैं। कुछ सवालों के जवाब दें।",placeDone:"बढ़िया! आप लेवल {n} से शुरू करेंगे।",ai:"चलिए इंग्लिश में खुलकर बात करते हैं! अटक जाएँ तो help बोलें।"}
+};
+Object.keys(EXTRA).forEach(k=>Object.assign(LANGS[k].ui,EXTRA[k]));
+
 // ---------- STATE ----------
 const ls={get(k,d){try{const v=localStorage.getItem("kiko_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("kiko_"+k,JSON.stringify(v))}catch(e){}}};
-const S={lang:ls.get("lang",null),xp:ls.get("xp",0),hearts:ls.get("hearts",5),streak:ls.get("streak",0),last:ls.get("last",""),unlocked:ls.get("unlocked",1),done:ls.get("done",[]),rate:ls.get("rate",1),gender:ls.get("gender","female")};
-const save=()=>["lang","xp","hearts","streak","last","unlocked","done","rate","gender"].forEach(k=>ls.set(k,S[k]));
+const S={lang:ls.get("lang",null),xp:ls.get("xp",0),hearts:ls.get("hearts",5),streak:ls.get("streak",0),last:ls.get("last",""),unlocked:ls.get("unlocked",1),done:ls.get("done",[]),rate:ls.get("rate",1),gender:ls.get("gender","female"),placed:ls.get("placed",false)};
+const save=()=>["lang","xp","hearts","streak","last","unlocked","done","rate","gender","placed"].forEach(k=>ls.set(k,S[k]));
 const L=()=>LANGS[S.lang||"es"];
 const U=k=>L().ui[k];
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()};
 const yesterday=()=>{const d=new Date();d.setDate(d.getDate()-1);return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()};
 if(S.last&&S.last!==today()&&S.last!==yesterday()){S.streak=0;save()}
+{const ht=ls.get("heartTs",0);if(S.hearts<5&&ht){const add=Math.floor((Date.now()-ht)/1800000);if(add>0){S.hearts=Math.min(5,S.hearts+add);ls.set("heartTs",S.hearts<5?Date.now():0);save()}}}
 // ---------- SOUND ----------
 let ac=null;
 function tone(freqs,dur=.12,type="sine",vol=.18){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();let t=ac.currentTime;freqs.forEach(f=>{const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+dur);t+=dur*.8})}catch(e){}}
@@ -357,15 +472,21 @@ function stats(){["sStreak","sXp","sHearts","lHearts"].forEach(id=>{});
 function renderPath(){
   const p=document.getElementById("path");p.innerHTML="";
   UNITS.forEach((u,i)=>{
-    const h=document.createElement("div");h.className="unitHead";h.style.background=u.color;
-    const t=document.createElement("div");t.innerHTML="<small>Unit "+(i+1)+"</small>";const b=document.createElement("b");b.textContent=u.title;t.append(b);
-    const ic=document.createElement("span");ic.style.fontSize="30px";ic.textContent=u.icon;h.append(t,ic);p.append(h);
-    const n=document.createElement("button");n.className="node";const locked=i+1>S.unlocked;
-    if(locked)n.classList.add("locked");n.style.background=u.color;n.textContent=locked?"🔒":S.done.includes(i)?"⭐":"▶";
-    n.style.marginLeft=(i%2?60:-60)+"px";n.setAttribute("aria-label",u.title+(locked?" (locked)":""));
-    n.onclick=()=>{sfx.tap();if(locked){say("Finish unit "+i+" first!","en");return}startLesson(i)};
-    p.append(n);
+    const n1=i+1,st=STAGES.find(x=>x.from===n1);
+    if(st){const h=document.createElement("div");h.className="unitHead";h.style.background=st.color;
+      const t=document.createElement("div");const sm=document.createElement("small");sm.textContent="Levels "+st.from+"–"+((STAGES[STAGES.indexOf(st)+1]||{from:UNITS.length+1}).from-1);
+      const b=document.createElement("b");b.textContent=st.code+" · "+st.name;t.append(sm,b);
+      const pct=document.createElement("span");pct.className="stagePct";pct.textContent=st.code;h.append(t,pct);p.append(h)}
+    const wrap=document.createElement("div");wrap.className="nodeWrap";wrap.style.marginLeft=([0,70,100,70,0,-70,-100,-70][i%8])+"px";
+    const n=document.createElement("button");n.className="node";const locked=n1>S.unlocked;const isDone=S.done.includes(i);
+    if(locked)n.classList.add("locked");n.style.background=u.color;n.textContent=locked?"🔒":isDone?"⭐":u.icon;
+    if(n1===S.unlocked&&!isDone)n.classList.add("current");
+    n.setAttribute("aria-label","Level "+n1+": "+u.title+(locked?" (locked)":""));
+    n.onclick=()=>{sfx.tap();if(locked){say("Finish level "+(S.unlocked)+" first!","en");return}startLesson(i)};
+    const cap=document.createElement("div");cap.className="cap";cap.textContent=n1+". "+u.title;
+    wrap.append(n,cap);p.append(wrap);
   });
+  const cur=p.querySelector(".current");if(cur)setTimeout(()=>cur.scrollIntoView({block:"center"}),50);
 }
 function show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id===id));window.scrollTo(0,0)}
 // ---------- LANGUAGE + SETTINGS ----------
@@ -373,7 +494,7 @@ function openLang(){
   const list=document.getElementById("langList");list.innerHTML="";
   Object.entries(LANGS).forEach(([k,v])=>{const b=document.createElement("button");b.className="lang"+(S.lang===k?" sel":"");
     const f=document.createElement("b");f.textContent=v.flag;const n=document.createElement("span");n.textContent=v.name;b.append(f,n);
-    b.onclick=()=>{S.lang=k;save();document.getElementById("langOv").classList.remove("on");stats();sfx.ok();say(U("welcome"),"native")};
+    b.onclick=()=>{S.lang=k;save();document.getElementById("langOv").classList.remove("on");stats();sfx.ok();say(U("welcome"),"native").then(()=>{if(!S.placed)openPlacement()})};
     list.append(b)});
   document.getElementById("langOv").classList.add("on");
 }
@@ -389,8 +510,9 @@ let LS=null;
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function startLesson(i){
   if(S.hearts<=0){say(U("noHearts"),"native");return}
-  const u=UNITS[i],ph=u.phrases;
-  const ex=[{type:"tap",p:ph[0]},{type:"speak",p:ph[1]},{type:"tap",p:ph[2]},{type:"speak",p:ph[3]},{type:"tap",p:ph[4]},{type:"role",r:u.role}];
+  const u=UNITS[i];let ex;
+  if(u.phrases){const ph=u.phrases;ex=[{type:"tap",p:ph[0]},{type:"speak",p:ph[1]},{type:"tap",p:ph[2]},{type:"speak",p:ph[3]},{type:"tap",p:ph[4]},{type:"role",r:u.role}]}
+  else ex=[{type:"speak",t:u.s[0]},{type:"reply",x:u.r[0]},{type:"gap",x:u.g[0]},{type:"speak",t:u.s[1]},{type:"reply",x:u.r[1]},{type:"gap",x:u.g[1]},{type:"speak",t:u.s[2]},{type:"role",r:u.role}];
   LS={unit:i,ex,idx:0,right:0,total:ex.length};show("lesson");stats();runEx();
 }
 function bar(){document.getElementById("lbar").style.width=(LS.idx/LS.total*100)+"%"}
@@ -414,7 +536,8 @@ function runEx(){
     onCheck=()=>{row.querySelector(".phrase").textContent=e.p.en;grade(pick===e.p,e.p.t[S.lang])};
   }
   if(e.type==="speak"){
-    ex.append(el("h2",null,"Speak the phrase"));const n=el("div","native",U("say")+" · "+e.p.t[S.lang]);n.dir=L().rtl?"rtl":"ltr";ex.append(n);
+    if(!e.p)e.p={en:e.t,t:{}};
+    ex.append(el("h2",null,"Speak the phrase"));const n=el("div","native",U("say")+(e.p.t[S.lang]?" · "+e.p.t[S.lang]:""));n.dir=L().rtl?"rtl":"ltr";ex.append(n);
     const row=spkRow(e.p.en);const ph=el("div","phrase");const words=e.p.en.split(" ");words.forEach((w,i)=>{ph.append(el("span",null,w));if(i<words.length-1)ph.append(" ")});row.append(ph);ex.append(row);
     micBlock((txt)=>{
       const said=norm(txt),target=norm(e.p.en);let hit=0;
@@ -422,6 +545,15 @@ function runEx(){
       const score=hit/target.length;grade(score>=.7,null,score<1);
     });
     say(e.p.en,"en");
+  }
+  if(e.type==="reply"||e.type==="gap"){
+    const [q,a,d1,d2]=e.x;const isGap=e.type==="gap";
+    ex.append(el("h2",null,isGap?"Fill in the blank":"Choose the best reply"));const n=el("div","native",U(isGap?"gap":"reply"));n.dir=L().rtl?"rtl":"ltr";ex.append(n);
+    const row=isGap?el("div","speakbig"):spkRow(q);const qt=el("div","phrase",q);row.append(qt);ex.append(row);
+    const box=el("div","opts");let pick=null;
+    shuffle([a,d1,d2]).forEach(o=>{const b=el("button","opt",o);b.onclick=()=>{if(answered)return;sfx.tap();box.querySelectorAll(".opt").forEach(x=>x.classList.remove("sel"));b.classList.add("sel");pick=o;check.disabled=false};box.append(b)});
+    ex.append(box);if(!isGap)say(q,"en");
+    onCheck=()=>{if(isGap){qt.textContent=q.replace("___",a)}grade(pick===a,isGap?q.replace("___",a):a);if(pick===a)setTimeout(()=>say(isGap?q.replace("___",a):a,"en",false),900)};
   }
   if(e.type==="role"){
     ex.append(el("h2",null,"Mini roleplay"));const n=el("div","native",U("role"));n.dir=L().rtl?"rtl":"ltr";ex.append(n);
@@ -448,7 +580,7 @@ function micBlock(onText){
 function grade(ok,answer,partial,isRole){
   answered=true;
   if(ok){LS.right++;sfx.ok();setFoot("good",U("correct"),isRole?answer:null);say(U("correct"),"native");if(partial)setTimeout(()=>say(U("pron"),"native"),1200)}
-  else{sfx.bad();S.hearts=Math.max(0,S.hearts-1);save();stats();
+  else{sfx.bad();if(S.hearts===5)ls.set("heartTs",Date.now());S.hearts=Math.max(0,S.hearts-1);save();stats();
     if(isRole){setFoot("bad",U("hint"),answer);say(U("hint"),"native").then(()=>say(answer,"en",false))}
     else if(answer){setFoot("bad",U("wrong"),answer);say(U("wrong")+" "+answer,"native")}
     else{setFoot("bad",U("pron"));say(U("pron"),"native")}}
@@ -518,11 +650,96 @@ document.getElementById("psend").onclick=()=>{const v=pinput.value.trim();if(!v)
 document.getElementById("pkb").onclick=()=>{ptyped.classList.add("on");document.getElementById("pkb").hidden=true;pinput.focus()};
 pinput.onkeydown=e=>{if(e.key==="Enter")document.getElementById("psend").click()};
 document.getElementById("quitPractice").onclick=()=>{PR=null;try{rec&&rec.abort()}catch(e){}try{synth&&synth.cancel()}catch(e){}show("home");renderPath();stats()};
+// ---------- PLACEMENT ----------
+let PL=null;
+function openPlacement(){
+  show("placement");const pex=document.getElementById("pex");pex.innerHTML="";document.getElementById("pbar").style.width="0%";
+  const n=el("div","native",U("place"));n.dir=L().rtl?"rtl":"ltr";pex.append(el("h2",null,"Where should you start?"),n);
+  const b1=el("button","btn ghost","🌱 I'm a total beginner");b1.onclick=()=>finishPlacement(1);
+  const b2=el("button","btn","🎯 Find my level (8 questions)");b2.onclick=()=>{PL={i:0,miss:0,best:1};placeQ()};
+  pex.append(b2,el("div",null,""),b1);b1.style.marginTop="14px";
+  say(U("place"),"native");
+}
+function placeQ(){
+  const pex=document.getElementById("pex");pex.innerHTML="";const q=PLACE[PL.i];
+  document.getElementById("pbar").style.width=(PL.i/PLACE.length*100)+"%";
+  pex.append(el("div","pcount","Question "+(PL.i+1)+" of "+PLACE.length));
+  pex.append(el("h2",null,q.type==="gap"?"Fill in the blank":"Choose the best reply"));
+  const row=q.type==="gap"?el("div","speakbig"):spkRow(q.q);row.append(el("div","phrase",q.q));pex.append(row);
+  const box=el("div","opts");
+  shuffle([q.a,...q.d]).forEach(o=>{const b=el("button","opt",o);b.onclick=()=>{sfx.tap();
+    if(o===q.a){sfx.ok();PL.best=Math.max(PL.best,q.lvl)}else{sfx.bad();PL.miss++}
+    PL.i++;if(PL.miss>=2||PL.i>=PLACE.length)finishPlacement(PL.best);else placeQ()};box.append(b)});
+  const skip=el("button","btn ghost","I don't know");skip.style.marginTop="14px";skip.onclick=()=>{PL.miss++;PL.i++;if(PL.miss>=2||PL.i>=PLACE.length)finishPlacement(PL.best);else placeQ()};
+  pex.append(box,skip);if(q.type!=="gap")say(q.q,"en");
+}
+function finishPlacement(lvl){
+  S.placed=true;S.unlocked=Math.max(lvl,1);S.done=Array.from({length:lvl-1},(_,i)=>i);save();
+  renderPath();stats();show("home");sfx.win();if(lvl>1)confetti();
+  say(U("placeDone").replace("{n}",lvl),"native");
+}
+document.getElementById("retakePlace").onclick=()=>{document.getElementById("setOv").classList.remove("on");openPlacement()};
+// ---------- KIKO AI (runs on-device, free) ----------
+const AI_MODEL="Llama-3.2-1B-Instruct-q4f16_1-MLC";
+let engine=null,aiMsgs=[],aiBusy=false,aiListening=false,aiTurns=0;
+const aiChat=document.getElementById("aiChat");
+function aiAdd(cls,text,native){const m=el("div","msg "+cls,text);if(native&&L().rtl)m.dir="rtl";aiChat.append(m);aiChat.scrollTop=aiChat.scrollHeight;return m}
+function aiSystem(){const lv=Math.max(1,S.unlocked),st=stageOf(lv);
+  return "You are Kiko, a cheerful parrot who is a friendly English conversation coach. The learner's native language is "+L().name+". Their English level is "+st.code+" ("+st.name+"), level "+lv+" of 52, currently studying \""+UNITS[lv-1].title+"\". "+
+  "Rules: Reply in English that matches their level ("+(lv<=10?"very short, simple words":lv<=20?"simple sentences":lv<=40?"natural everyday English":"rich, natural English")+"). Keep every reply to 1 or 2 short sentences, and end with one easy question so the conversation continues. "+
+  "If the learner makes a grammar or word mistake, start your reply with 'Better: ' and the corrected sentence, then continue the chat. "+
+  "If the learner says 'help' or seems stuck, write one line starting with 'HINT:' written in "+L().name+" explaining what to say, then give a short English example they can repeat. Never use emojis or markdown."}
+function openAi(){show("ai");const ok=!!navigator.gpu;
+  document.getElementById("aiSetup").hidden=!!engine;aiChat.hidden=!engine;document.getElementById("aiFoot").hidden=!engine;
+  if(!ok&&!engine){document.getElementById("aiProgTxt").textContent="This device or browser can't run Kiko AI yet (it needs WebGPU). Try Chrome on a computer or a newer phone. Meanwhile, use Practice Talking.";document.getElementById("aiStart").disabled=true}
+  if(engine&&!aiMsgs.length)aiGreet();
+}
+document.getElementById("aiBtn").onclick=()=>{sfx.tap();openAi()};
+document.getElementById("quitAi").onclick=()=>{try{rec&&rec.abort()}catch(e){}try{synth&&synth.cancel()}catch(e){}show("home");renderPath();stats()};
+document.getElementById("aiStart").onclick=async()=>{
+  const btn=document.getElementById("aiStart"),bar=document.getElementById("aiProgBar"),txt=document.getElementById("aiProgTxt");
+  btn.disabled=true;document.getElementById("aiProg").hidden=false;txt.textContent="Starting download…";
+  try{
+    const webllm=await import("https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.87/+esm");
+    engine=await webllm.CreateMLCEngine(AI_MODEL,{initProgressCallback:p=>{bar.style.width=Math.round((p.progress||0)*100)+"%";txt.textContent=(p.text||"Loading…").slice(0,120)}});
+    document.getElementById("aiTag").textContent="on device";document.getElementById("aiTag").classList.add("on");
+    document.getElementById("aiSetup").hidden=true;aiChat.hidden=false;document.getElementById("aiFoot").hidden=false;
+    if(!SR)document.getElementById("aiMic").hidden=true;
+    aiGreet();
+  }catch(e){txt.textContent="Couldn't start Kiko AI on this device ("+String(e&&e.message||e).slice(0,90)+"). Try Chrome on a computer or a newer phone.";btn.disabled=false}
+};
+async function aiGreet(){aiMsgs=[{role:"system",content:aiSystem()}];await say(U("ai"),"native");aiAdd("h",U("ai"),true);await aiReply("Say hello to the learner and ask them one simple question to start.")}
+async function aiReply(userText){
+  if(!engine||aiBusy)return;aiBusy=true;aiMsgs.push({role:"user",content:userText});
+  const bubble=aiAdd("c","…");let full="";
+  try{
+    const chunks=await engine.chat.completions.create({messages:aiMsgs.slice(0,1).concat(aiMsgs.slice(-12)),temperature:.7,max_tokens:140,stream:true});
+    for await(const ch of chunks){full+=(ch.choices[0]&&ch.choices[0].delta&&ch.choices[0].delta.content)||"";bubble.textContent=full.replace(/^HINT:.*$/m,"").trim()||"…";aiChat.scrollTop=aiChat.scrollHeight}
+  }catch(e){full="Sorry, I lost my words for a second. Can you say that again?"}
+  aiMsgs.push({role:"assistant",content:full});aiBusy=false;
+  const hint=(full.match(/^HINT:\s*(.*)$/m)||[])[1];const eng=full.replace(/^HINT:.*$/m,"").replace(/[*#_]/g,"").trim();
+  bubble.textContent=eng||"…";
+  if(hint){aiAdd("h",hint,true);await say(hint,"native",false)}
+  if(eng)await say(eng,"en");
+  aiTurns++;if(aiTurns%3===0){S.xp+=5;save();stats()}
+  if(SR&&!document.getElementById("ai").hidden&&document.getElementById("ai").classList.contains("on"))aiListen();
+}
+async function aiListen(){
+  if(aiListening||aiBusy)return;const mic=document.getElementById("aiMic"),heard=document.getElementById("aiHeard");
+  aiListening=true;mic.classList.add("live");mic.querySelector("span").textContent=U("listening");onHeard=t=>heard.textContent="“"+t+"”";
+  const r=await listen(9000);aiListening=false;onHeard=null;mic.classList.remove("live");mic.querySelector("span").textContent="Tap and speak";heard.textContent="";
+  if(!document.getElementById("ai").classList.contains("on"))return;
+  if(r.error==="not-allowed"||r.error==="start"){heard.textContent=U("mic");return}
+  const t=(r.text||"").trim();if(!t)return;aiAdd("u",t);aiReply(t);
+}
+document.getElementById("aiMic").onclick=()=>{sfx.tap();try{synth&&synth.cancel()}catch(e){}if(aiListening){try{rec.stop()}catch(e){}return}aiListen()};
+document.getElementById("aiSend").onclick=()=>{const i=document.getElementById("aiInput");const v=i.value.trim();if(!v||aiBusy)return;i.value="";aiAdd("u",v);aiReply(v)};
+document.getElementById("aiInput").onkeydown=e=>{if(e.key==="Enter")document.getElementById("aiSend").click()};
 // ---------- BOOT ----------
 renderPath();stats();
 coachSay(S.lang?U("welcome"):"Hi! I'm Kiko, your English coach. Tap me to start!",!!S.lang);
 document.querySelectorAll(".kiko").forEach(k=>k.addEventListener("click",()=>say(S.lang?U("welcome"):"Hi! I'm Kiko.",S.lang?"native":"en")));
-if(!S.lang)openLang();
+if(!S.lang)openLang();else if(!S.placed&&S.unlocked<=1&&!S.done.length)openPlacement();
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 })();
 </script>
